@@ -19,8 +19,10 @@ Os arquivos ficam em **Downloads/Glyph Player**, em pastas individuais. O botão
 mostra o progresso e permite cancelar; até dois downloads rodam ao mesmo tempo
 e continuam ao navegar pelo app. Mantenha o app aberto até terminarem.
 Depois de concluir, **Assistir** usa automaticamente o arquivo local, inclusive
-sem internet. Clique em **Baixado** para ver o caminho. Se apagar o arquivo pelo
-gerenciador de arquivos, o botão volta a permitir baixar.
+sem internet. Clique em **Baixado** para ver o caminho e escolha **Remover download**
+para apagar a cópia local após confirmar. O título, o histórico e os favoritos
+são preservados; o botão volta a **Baixar**. Cancelar a confirmação mantém o arquivo.
+Se apagar o arquivo pelo gerenciador de arquivos, também poderá baixar novamente.
 
 São aceitos arquivos diretos HTTP/HTTPS. Listas HLS/DASH não são convertidas em
 vídeo. Downloads interrompidos precisam ser iniciados novamente. A biblioteca

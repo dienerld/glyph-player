@@ -98,6 +98,32 @@ void main() {
       await t.tap(find.text('Baixado'));
       await t.pump();
       expect(find.textContaining(file.path), findsOneWidget);
+      expect(find.text('Remover download?'), findsOneWidget);
+      await t.tap(find.text('Cancelar'));
+      await t.pumpAndSettle();
+      expect(file.existsSync(), isTrue);
+      expect(downloads.localPath(movie), file.path);
+      await t.tap(find.text('Baixado'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Remover download'));
+      await t.pump();
+      // Flush real filesystem events, then the fake clock's microtasks.
+      for (var i = 0; i < 100 && downloads.isRemoving(movie); i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump();
+      }
+      expect(downloads.isRemoving(movie), isFalse);
+      await t.pumpAndSettle();
+      expect(file.existsSync(), isFalse);
+      expect(find.text('Baixado'), findsNothing);
+      expect(find.text('Baixar'), findsOneWidget);
+      expect(find.byTooltip('Baixar'), findsOneWidget);
+      expect(
+        find.text('Download removido. Você pode baixar novamente.'),
+        findsOneWidget,
+      );
       expect(t.takeException(), isNull);
       job.client.close();
       await t.pumpWidget(const SizedBox.shrink());

@@ -83,7 +83,10 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     if (item.type == 'series') {
       _db.touchProgress(item.type, item.id, DateTime.now());
     }
-    await _connection.open(item.url);
+    final local = ref.read(mediaDownloadsProvider).localPath(item);
+    await _connection.open(
+      local == null ? item.url : Uri.file(local).toString(),
+    );
     if (saved == null) return;
     final at = resumePosition(saved.positionMs, saved.durationMs);
     if (at == null) return;

@@ -9,6 +9,7 @@ import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import '../movies/vod_player_page.dart';
 import '../shared/tmdb_display.dart';
+import '../shared/download_button.dart';
 import 'series_card.dart';
 
 class SeriesPage extends ConsumerStatefulWidget {
@@ -235,9 +236,13 @@ class _EpisodeTile extends StatelessWidget {
               ),
             )
           : null,
-      trailing: done
-          ? const Icon(Icons.check_circle, color: Tokens.accent)
-          : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (done) const Icon(Icons.check_circle, color: Tokens.accent),
+          DownloadButton(item: episode.item, compact: true),
+        ],
+      ),
     );
   }
 }

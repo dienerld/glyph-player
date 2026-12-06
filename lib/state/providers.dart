@@ -9,6 +9,7 @@ import '../data/content_filter.dart';
 import '../data/database.dart';
 import '../data/downloader.dart';
 import '../data/importer.dart';
+import '../data/media_downloads.dart';
 import '../data/playlist_url_store.dart';
 import '../data/task_queue.dart';
 import '../data/thumb_cache.dart';
@@ -574,3 +575,7 @@ String _describe(Object e) => switch (e) {
 
 final importControllerProvider =
     NotifierProvider<ImportController, ImportState>(ImportController.new);
+
+final mediaDownloadsProvider = ChangeNotifierProvider<MediaDownloads>(
+  (ref) => MediaDownloads(ref.watch(dbProvider)),
+);

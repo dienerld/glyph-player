@@ -44,6 +44,9 @@ jobs:
 
   build-linux:
     name: Build Linux
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
     needs: check
     runs-on: ubuntu-latest
     steps:
@@ -62,7 +65,7 @@ jobs:
             libgtk-3-dev libmpv-dev libsecret-1-dev libjsoncpp-dev
 
       - run: flutter pub get
-      - run: flutter build linux --release
+      - run: flutter build linux --release --dart-define="SUPABASE_URL=$SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
 
       - name: Package
         run: |
@@ -86,6 +89,9 @@ jobs:
 
   build-windows:
     name: Build Windows
+    env:
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
     needs: check
     runs-on: windows-latest
     steps:
@@ -98,7 +104,7 @@ jobs:
           cache: true
 
       - run: flutter pub get
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define="SUPABASE_URL=$env:SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY"
 
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress

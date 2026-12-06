@@ -1,5 +1,5 @@
 name: glyph_player
-description: "Glyph Player: a desktop IPTV player (Linux and Windows) for your own M3U playlist. Live TV, movies and series with local-only data."
+description: "Glyph Player: a desktop IPTV player (Linux and Windows) for your own M3U playlist. Live TV, movies and series with local playback and optional history sync."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.6.0+8
+version: 0.7.0+9
 
 environment:
   sdk: ^3.11.0
@@ -35,6 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   flutter_riverpod: ^2.6.1
+  crypto: ^3.0.7
   http: ^1.6.0
   sqlite3: ^3.5.2
   path: ^1.9.1

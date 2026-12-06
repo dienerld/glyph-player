@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'features/shell/app_shell.dart';
+import 'features/sync/history_sync_page.dart';
 import 'ui/theme.dart';
 
 class GlyphApp extends StatelessWidget {
@@ -11,7 +12,7 @@ class GlyphApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     scrollBehavior: const _DragScrollBehavior(),
-    home: const AppShell(),
+    home: const HistorySyncBootstrap(child: AppShell()),
   );
 }
 

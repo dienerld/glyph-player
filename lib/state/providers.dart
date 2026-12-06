@@ -10,6 +10,8 @@ import '../data/database.dart';
 import '../data/downloader.dart';
 import '../data/importer.dart';
 import '../data/media_downloads.dart';
+import '../data/history_remote.dart';
+import '../data/history_sync.dart';
 import '../data/playlist_url_store.dart';
 import '../data/task_queue.dart';
 import '../data/thumb_cache.dart';
@@ -539,6 +541,7 @@ class ImportController extends Notifier<ImportState> {
         file,
         (n) => state = ImportRunning(count: n, downloading: false),
       );
+      ref.read(dbProvider).reapplyHistory();
       state = const ImportIdle();
       ref
         ..invalidate(liveGroupsProvider)
@@ -579,3 +582,25 @@ final importControllerProvider =
 final mediaDownloadsProvider = ChangeNotifierProvider<MediaDownloads>(
   (ref) => MediaDownloads(ref.watch(dbProvider)),
 );
+
+final historyRemoteProvider = Provider<HistoryRemote>((ref) {
+  return HistoryRemote(
+    url: const String.fromEnvironment('SUPABASE_URL'),
+    publicKey: const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
+    vault: const SecureHistoryVault(),
+  );
+});
+
+final historySyncProvider = ChangeNotifierProvider<HistorySync>((ref) {
+  final sync = HistorySync(
+    ref.watch(dbProvider),
+    ref.watch(historyRemoteProvider),
+    onChanged: () {
+      ref.invalidate(continueWatchingProvider);
+      ref.invalidate(continueSeriesProvider);
+      ref.invalidate(seriesEpisodesProvider);
+    },
+  );
+  unawaited(sync.initialize());
+  return sync;
+});

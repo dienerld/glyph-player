@@ -1,6 +1,10 @@
 # Changelog
 
-## Não lançado
+## 0.7.0 - 2026-12-06
+
+- **Episódios sincronizados nas telas:** marcações de assistido, progresso e Continuar assistindo refletem o histórico recebido de outro dispositivo. Episódios com mesmo título, temporada e número são associados mesmo quando a lista não informa o ano.
+
+- **Histórico na nuvem (opcional):** conta com código por e-mail, fila local que funciona offline, retomada entre Linux e Windows, associações de nomes/TMDB e resolução explícita de conflitos. Progresso, conclusão e ocultações de Continuar assistindo acompanham a conta; URLs, credenciais e arquivos baixados permanecem locais. Compilações precisam da configuração do Supabase.
 
 - **Remover downloads:** clique em **Baixado** e confirme **Remover download** para apagar a cópia local de um filme ou episódio. O título, o histórico e os favoritos são preservados, e o botão volta a **Baixar**.
 

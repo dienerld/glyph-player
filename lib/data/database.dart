@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
+import 'history_identity.dart';
 
 import 'content_filter.dart';
 import 'natural_compare.dart';
@@ -6,6 +8,8 @@ import 'series_title.dart';
 import 'stream_entry.dart';
 import 'title_fold.dart';
 import 'tmdb_info.dart';
+
+part 'history_store.dart';
 
 class GroupCount {
   const GroupCount(this.name, this.count);
@@ -163,6 +167,7 @@ class Db {
       deterministic: true,
     );
     _db.execute(_schema);
+    _db.execute(_historySchema);
     _migrate();
   }
 
@@ -170,6 +175,8 @@ class Db {
   factory Db.memory() => Db._(sqlite3.openInMemory());
 
   final Database _db;
+  bool _historyApplying = false;
+  final Map<(String, String), int> _historySessions = {};
 
   void close() => _db.close();
 
@@ -444,11 +451,14 @@ class Db {
     int positionMs,
     int durationMs,
     DateTime at,
-  ) => _db.execute(
-    'INSERT INTO progress(type,id,position_ms,duration_ms,updated_at) VALUES(?,?,?,?,?) '
-    'ON CONFLICT(type,id) DO UPDATE SET position_ms=excluded.position_ms, '
-    'duration_ms=excluded.duration_ms, updated_at=excluded.updated_at',
-    [type, id, positionMs, durationMs, at.millisecondsSinceEpoch],
+  ) => _historyWrite(
+    () => _db.execute(
+      'INSERT INTO progress(type,id,position_ms,duration_ms,updated_at) VALUES(?,?,?,?,?) '
+      'ON CONFLICT(type,id) DO UPDATE SET position_ms=excluded.position_ms, '
+      'duration_ms=excluded.duration_ms, updated_at=excluded.updated_at',
+      [type, id, positionMs, durationMs, at.millisecondsSinceEpoch],
+    ),
+    [(type, id)],
   );
 
   Progress? progressOf(String type, String id) {
@@ -476,10 +486,13 @@ class Db {
 
   /// Hides an item from Continue without touching its resume position; it
   /// returns when the item is watched again.
-  void hideContinue(String type, String id, DateTime at) => _db.execute(
-    'INSERT INTO continue_hidden(type,id,hidden_at) VALUES(?,?,?) '
-    'ON CONFLICT(type,id) DO UPDATE SET hidden_at=excluded.hidden_at',
-    [type, id, at.millisecondsSinceEpoch],
+  void hideContinue(String type, String id, DateTime at) => _historyWrite(
+    () => _db.execute(
+      'INSERT INTO continue_hidden(type,id,hidden_at) VALUES(?,?,?) '
+      'ON CONFLICT(type,id) DO UPDATE SET hidden_at=excluded.hidden_at',
+      [type, id, at.millisecondsSinceEpoch],
+    ),
+    [(type, id)],
   );
 
   /// Episodes of one series, ordered by season, episode, then provider order.
@@ -601,18 +614,30 @@ class Db {
     [limit],
   );
 
-  void hideSeries(String group, String name, DateTime at) => _db.execute(
-    'INSERT INTO series_hidden(grp,series_name,hidden_at) VALUES(?,?,?) '
-    'ON CONFLICT(grp,series_name) DO UPDATE SET hidden_at=excluded.hidden_at',
-    [group, name, at.millisecondsSinceEpoch],
+  void hideSeries(String group, String name, DateTime at) => _historyWrite(
+    () => _db.execute(
+      'INSERT INTO series_hidden(grp,series_name,hidden_at) VALUES(?,?,?) '
+      'ON CONFLICT(grp,series_name) DO UPDATE SET hidden_at=excluded.hidden_at',
+      [group, name, at.millisecondsSinceEpoch],
+    ),
+    [
+      for (final row in _db.select(
+        "SELECT p.type,p.id FROM progress p JOIN streams s ON s.type=p.type AND s.id=p.id WHERE s.type='series' AND s.grp=? AND s.series_name=?",
+        [group, name],
+      ))
+        (row['type'] as String, row['id'] as String),
+    ],
   );
 
   /// Marks an item as watched now without touching its resume position.
-  void touchProgress(String type, String id, DateTime at) => _db.execute(
-    'INSERT INTO progress(type,id,position_ms,duration_ms,updated_at) '
-    'VALUES(?,?,0,0,?) '
-    'ON CONFLICT(type,id) DO UPDATE SET updated_at=excluded.updated_at',
-    [type, id, at.millisecondsSinceEpoch],
+  void touchProgress(String type, String id, DateTime at) => _historyWrite(
+    () => _db.execute(
+      'INSERT INTO progress(type,id,position_ms,duration_ms,updated_at) '
+      'VALUES(?,?,0,0,?) '
+      'ON CONFLICT(type,id) DO UPDATE SET updated_at=excluded.updated_at',
+      [type, id, at.millisecondsSinceEpoch],
+    ),
+    [(type, id)],
   );
 
   (Channel, Progress)? lastWatched(String group, String name) {

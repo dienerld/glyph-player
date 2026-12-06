@@ -2,7 +2,7 @@
 
 Player de IPTV para desktop (Linux e Windows) que lê a **sua própria lista M3U_plus**, mesmo com 50 MB ou mais, sem travar quando a lista é atualizada. Um produto da Glyph. Página do produto: https://dienerld.github.io/glyph-player/
 
-Tudo fica na sua máquina por padrão: sem conta, sem API remota, sem EPG. O app só se conecta ao que a sua lista aponta (a própria lista, as miniaturas e os streams) e ao GitHub, para verificar se há versão nova. Só se você colar uma chave do TMDB, ele também se conecta ao TMDB, como descrito em [Metadados do TMDB](#metadados-do-tmdb-opcional).
+Tudo fica na sua máquina por padrão: sem conta, sem API remota, sem EPG. O app só se conecta ao que a sua lista aponta (a própria lista, as miniaturas e os streams) e ao GitHub, para verificar se há versão nova. Com uma chave do TMDB, também busca metadados. Se você ativar **Histórico na nuvem**, envia títulos e progresso à sua conta no Supabase; o código de acesso é enviado por e-mail pelo Resend. Ambos são opcionais.
 
 ## O que faz
 
@@ -11,6 +11,39 @@ Tudo fica na sua máquina por padrão: sem conta, sem API remota, sem EPG. O app
 - **Séries:** agrupadas por distribuidora (Netflix, Disney+, Globoplay…) e depois série → temporada → episódio. Busca e ordenação como nos filmes, favoritos, "Continuar assistindo", episódio anterior/próximo e auto-avançar ("A seguir" no último minuto). Com a chave do TMDB (opcional), mostra nota e sinopse.
 - **Listas que você controla:** remova itens de "Recentes" e "Continuar assistindo" (em filmes e séries o ponto de retomada é preservado e o item volta se você assistir de novo); conteúdo adulto fica oculto por padrão.
 - **Atualização sem travar:** o download e a leitura da lista rodam fora da interface e gravam num banco local (SQLite com busca FTS5).
+
+## Histórico entre dispositivos (opcional)
+
+Em **Configurações → Histórico na nuvem**, informe seu e-mail, solicite o código
+e escolha **Entrar e sincronizar**. Use a mesma conta no Linux e no Windows.
+O app continua salvando no SQLite sem internet e envia as pendências quando a
+conexão voltar. A sincronização ocorre a cada 30 segundos, ao voltar ao app,
+ao sair do player ou pelo botão **Sincronizar agora**.
+
+Filmes com título e ano compatíveis e episódios com série, temporada e número
+compatíveis podem ser associados automaticamente, ignorando acentos e etiquetas
+de qualidade. Episódios não precisam trazer o ano; quando informado, ele também
+precisa coincidir. Episódios assistidos aparecem marcados na lista da série e os
+parciais mostram o progresso, inclusive após entrar em outro computador.
+Filmes sem ano ou episódios sem identificação suficiente ficam separados
+até você confirmar **Associar título da lista** ou **Confirmar ID do TMDB**.
+Nomes diferentes podem ser associados manualmente; a escolha é reaproveitada
+nos outros dispositivos. A confirmação do TMDB é explícita: o primeiro resultado
+de uma busca por nome nunca vira identidade definitiva sozinho.
+
+Se houver duas posições concorrentes, escolha **Manter local** ou **Usar nuvem**.
+O app preserva sua pendência até essa decisão. Conclusão e ocultações de
+“Continuar assistindo” também acompanham a conta. Favoritos, canais ao vivo,
+credenciais, URLs e arquivos baixados continuam locais.
+
+**Sair neste dispositivo** interrompe os envios e remove a sessão local, sem
+apagar o histórico. Nesta versão, cada banco local fica vinculado à primeira
+conta utilizada, evitando enviar acidentalmente o histórico de uma conta para
+outra. Entre novamente com a conta original para continuar a sincronização.
+
+A compilação precisa da configuração pública do serviço. Veja
+[implantação e validação](docs/history-sync.md). Sem essa configuração, o app
+funciona localmente e a tela informa que a sincronização não está disponível.
 
 ## Downloads de filmes e episódios
 
@@ -151,6 +184,7 @@ assets/icon/     ícone (SVG-fonte); tool/build_icons.sh gera PNG e .ico
 
 - A URL da lista fica no cofre do sistema (libsecret no Linux, Credential Manager no Windows).
 - O banco (`glyph.db`) e as miniaturas ficam nas pastas de dados e de cache do usuário. O banco guarda as URLs de stream da sua lista, que podem conter credenciais: não o compartilhe nem o versione.
+- A sessão da nuvem fica no cofre do sistema. O histórico remoto guarda títulos, ano, temporada/episódio, progresso e associações; o acesso é isolado por conta. Não há criptografia de ponta a ponta nesta versão.
 - Listas `*.m3u` e `*.m3u8` estão no `.gitignore`.
 
 ### Metadados do TMDB (opcional)

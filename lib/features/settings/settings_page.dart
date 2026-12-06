@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/tmdb_client.dart';
 import '../../state/providers.dart';
 import '../shared/tmdb_attribution.dart';
+import '../sync/history_sync_page.dart';
 import '../../ui/theme.dart';
 import '../shell/update_prompt.dart';
 
@@ -125,6 +126,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                   value: ref.watch(showAdultProvider),
                   onChanged: (v) => ref.read(showAdultProvider.notifier).set(v),
+                ),
+                const SizedBox(height: 24),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.cloud_sync_outlined),
+                  title: const Text('Histórico na nuvem'),
+                  subtitle: const Text(
+                    'Continue em outro dispositivo e associe títulos entre listas.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HistorySyncPage()),
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(

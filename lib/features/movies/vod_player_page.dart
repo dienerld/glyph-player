@@ -77,6 +77,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
 
   Future<void> _openCurrent() async {
     final item = _item;
+    _db.beginHistoryPlayback(item.type, item.id);
     _finished = false;
     _bannerDismissed = false;
     final saved = _db.progressOf(item.type, item.id);
@@ -142,6 +143,8 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
   /// being left.
   void _goTo(int index) {
     _save();
+    _db.endHistoryPlayback(_item.type, _item.id);
+    unawaited(ref.read(historySyncProvider).sync());
     setState(() {
       _index = index;
       _upNext = null;
@@ -182,6 +185,8 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     _positionSub?.cancel();
     _cursor.dispose();
     _save();
+    _db.endHistoryPlayback(_item.type, _item.id);
+    unawaited(ref.read(historySyncProvider).sync());
     _connection.dispose();
     _player.dispose();
     super.dispose();

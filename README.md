@@ -12,6 +12,20 @@ Tudo fica na sua máquina por padrão: sem conta, sem API remota, sem EPG. O app
 - **Listas que você controla:** remova itens de "Recentes" e "Continuar assistindo" (em filmes e séries o ponto de retomada é preservado e o item volta se você assistir de novo); conteúdo adulto fica oculto por padrão.
 - **Atualização sem travar:** o download e a leitura da lista rodam fora da interface e gravam num banco local (SQLite com busca FTS5).
 
+## Downloads de filmes e episódios
+
+Use **Baixar** no cartão ou nos detalhes de um filme, ou ao lado de um episódio.
+Os arquivos ficam em **Downloads/Glyph Player**, em pastas individuais. O botão
+mostra o progresso e permite cancelar; até dois downloads rodam ao mesmo tempo
+e continuam ao navegar pelo app. Mantenha o app aberto até terminarem.
+Depois de concluir, **Assistir** usa automaticamente o arquivo local, inclusive
+sem internet. Clique em **Baixado** para ver o caminho. Se apagar o arquivo pelo
+gerenciador de arquivos, o botão volta a permitir baixar.
+
+São aceitos arquivos diretos HTTP/HTTPS. Listas HLS/DASH não são convertidas em
+vídeo. Downloads interrompidos precisam ser iniciados novamente. A biblioteca
+importada deve continuar no app para acessar os títulos offline.
+
 ## Instalação
 
 Baixe a versão mais recente na página de [releases](https://github.com/dienerld/glyph-player/releases).

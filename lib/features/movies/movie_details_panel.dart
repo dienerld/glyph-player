@@ -9,6 +9,7 @@ import '../../data/tmdb_info.dart';
 import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import '../shared/cached_thumb.dart';
+import '../shared/download_button.dart';
 import '../shared/item_expansion.dart';
 import '../shared/monogram.dart';
 import '../shared/tmdb_attribution.dart';
@@ -145,12 +146,19 @@ class _MovieDetailsPanelState extends ConsumerState<MovieDetailsPanel> {
           ),
         ),
         const SizedBox(height: 20),
-        FilledButton.icon(
-          focusNode: _play,
-          style: FilledButton.styleFrom(minimumSize: const Size(168, 48)),
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('Assistir'),
-          onPressed: _watch,
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              focusNode: _play,
+              style: FilledButton.styleFrom(minimumSize: const Size(168, 48)),
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Assistir'),
+              onPressed: _watch,
+            ),
+            DownloadButton(item: _m),
+          ],
         ),
         const SizedBox(height: 20),
         const TmdbAttribution(),

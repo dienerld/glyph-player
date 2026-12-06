@@ -8,6 +8,7 @@ import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import '../shared/cached_thumb.dart';
 import '../shared/card_actions.dart';
+import '../shared/download_button.dart';
 import '../shared/item_expansion.dart';
 import '../shared/tmdb_display.dart';
 import 'movie_routes.dart';
@@ -192,6 +193,7 @@ class _MovieCardState extends ConsumerState<MovieCard> {
                                 child: RatingChip(rating: info?.rating),
                               ),
                             ),
+                          DownloadButton(item: m, compact: true),
                         ],
                       ),
                       if (widget.progress != null) ...[

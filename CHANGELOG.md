@@ -1,5 +1,10 @@
 # Changelog
 
+## Não lançado
+
+- **Baixar filmes e episódios:** arquivos diretos salvos em Downloads/Glyph Player, com progresso, cancelamento e até dois downloads simultâneos. Assistir usa o arquivo local após concluir. HLS/DASH não são suportados; transferências interrompidas podem ser iniciadas novamente.
+
+
 ## 0.6.0 - 2026-10-24
 
 - **Versões de um canal ficam juntas:** "ESPN FHD" e "ESPN H265" não vão mais para depois de "ESPN 10". Cada canal aparece seguido das suas versões, na ordem SD, HD, FHD, 4K e H265, e as marcadas com [L] vêm por último.

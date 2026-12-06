@@ -26,6 +26,9 @@ class MediaDownloads extends ChangeNotifier {
   final Future<Directory?> Function() directory;
   final Map<String, MediaDownload> jobs = {};
   bool _disposed = false;
+  final Set<String> _removing = {};
+
+  bool isRemoving(Channel item) => _removing.contains(key(item));
 
   String key(Channel item) => 'media_download:${item.type}:${item.id}';
 
@@ -47,7 +50,10 @@ class MediaDownloads extends ChangeNotifier {
 
   Future<void> start(Channel item) async {
     final id = key(item);
-    if (_disposed || jobs[id]?.running == true || localPath(item) != null) {
+    if (_disposed ||
+        isRemoving(item) ||
+        jobs[id]?.running == true ||
+        localPath(item) != null) {
       return;
     }
     final job = MediaDownload();
@@ -136,6 +142,58 @@ class MediaDownloads extends ChangeNotifier {
     }
   }
 
+  /// Deletes only the registered file, then clears its record. A failed delete
+  /// keeps the record so the user can retry. Never recursively removes folders.
+  Future<String?> remove(Channel item, {required String expectedPath}) async {
+    final id = key(item);
+    if (_disposed || isRemoving(item) || jobs[id]?.running == true) {
+      return 'Aguarde a operação em andamento e tente novamente.';
+    }
+    if (db.setting(id) != expectedPath) {
+      return 'O download mudou. Abra a confirmação novamente.';
+    }
+    _removing.add(id);
+    _notify();
+    try {
+      final type = await FileSystemEntity.type(
+        expectedPath,
+        followLinks: false,
+      );
+      if (type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.file) {
+        return 'O arquivo mudou. Verifique o caminho antes de tentar novamente.';
+      }
+      try {
+        await File(expectedPath).delete();
+      } on FileSystemException {
+        // Dart may report "not found" for an inaccessible file. Confirm
+        // absence from a readable parent before forgetting the local copy.
+        if (!await _confirmedAbsent(expectedPath)) rethrow;
+      }
+      if (!_disposed) {
+        db.removeSetting(id);
+        jobs.remove(id);
+      }
+      // Every download owns one video-* directory. Delete it only if empty;
+      // keep any extra files the user may have placed there.
+      final parent = Directory(p.dirname(expectedPath));
+      if (p.basename(parent.path).startsWith('video-') &&
+          p.basename(parent.parent.path) == 'Glyph Player') {
+        try {
+          await parent.delete();
+        } on FileSystemException {
+          // Missing/non-empty folders do not make file removal a failure.
+        }
+      }
+      return null;
+    } on FileSystemException {
+      return 'Não foi possível remover. Feche o vídeo e verifique a permissão do arquivo.';
+    } finally {
+      _removing.remove(id);
+      _notify();
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -144,5 +202,23 @@ class MediaDownloads extends ChangeNotifier {
       job.client.close();
     }
     super.dispose();
+  }
+}
+
+/// Walk to a readable parent. If it still contains the inaccessible directory,
+/// absence is unproven and the download record must be kept for retry.
+Future<bool> _confirmedAbsent(String path) async {
+  var current = p.normalize(File(path).absolute.path);
+  while (true) {
+    final parent = p.dirname(current);
+    if (parent == current) return false;
+    try {
+      final exists = await Directory(
+        parent,
+      ).list(followLinks: false).any((entry) => p.equals(entry.path, current));
+      return !exists;
+    } on FileSystemException {
+      current = parent;
+    }
   }
 }

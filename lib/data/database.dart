@@ -435,6 +435,9 @@ class Db {
     [key, value],
   );
 
+  void removeSetting(String key) =>
+      _db.execute('DELETE FROM settings WHERE key=?', [key]);
+
   void saveProgress(
     String type,
     String id,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_player/data/database.dart';
 import 'package:glyph_player/data/media_downloads.dart';
+import 'package:glyph_player/data/stream_entry.dart';
 
 void main() {
   late Directory tmp;
@@ -162,6 +163,160 @@ void main() {
     expect(downloads.jobs.values.single.error, isNull);
     expect(tmp.listSync(recursive: true).whereType<File>(), isEmpty);
   });
+
+  test(
+    'removes only the selected download, preserves library data, and allows re-download',
+    () async {
+      server.listen((r) {
+        r.response.write('video');
+        r.response.close();
+      });
+      final a = item('remove'), b = item('keep');
+      final run = db.beginRun();
+      db.upsertBatch([
+        for (final entry in [a, b])
+          StreamEntry(
+            type: StreamType.movie,
+            id: entry.id,
+            name: entry.name,
+            group: entry.group,
+            logo: entry.logo,
+            url: entry.url,
+          ),
+      ], run);
+      db.finishRun(run);
+      db.setFavorite(a.type, a.id, true);
+      db.saveProgress(a.type, a.id, 1000, 10000, DateTime.now());
+      await downloads.start(a);
+      await downloads.start(b);
+      final path = downloads.localPath(a)!;
+      final otherPath = downloads.localPath(b)!;
+      expect(await downloads.remove(a, expectedPath: path), isNull);
+      expect(File(path).existsSync(), isFalse);
+      expect(File(path).parent.existsSync(), isFalse);
+      expect(File(otherPath).existsSync(), isTrue);
+      expect(downloads.localPath(a), isNull);
+      expect(db.setting(downloads.key(a)), isNull);
+      expect(db.channels('movie', '').map((entry) => entry.id), contains(a.id));
+      expect(db.isFavorite(a.type, a.id), isTrue);
+      expect(db.progressOf(a.type, a.id)!.positionMs, 1000);
+      expect(downloads.jobs.containsKey(downloads.key(a)), isFalse);
+      await downloads.start(a);
+      expect(downloads.localPath(a), isNotNull);
+      expect(downloads.localPath(a), isNot(path));
+    },
+  );
+
+  test('keeps extra files in a download directory', () async {
+    server.listen((r) {
+      r.response.write('video');
+      r.response.close();
+    });
+    final movie = item('extra');
+    await downloads.start(movie);
+    final path = downloads.localPath(movie)!;
+    final extra = File('${File(path).parent.path}/notes.txt');
+    await extra.writeAsString('keep');
+    expect(await downloads.remove(movie, expectedPath: path), isNull);
+    expect(await extra.readAsString(), 'keep');
+    expect(File(path).existsSync(), isFalse);
+  });
+
+  test(
+    'clears a stale record when the file has already been removed',
+    () async {
+      final movie = item('missing');
+      final path = '${tmp.path}/missing.mp4';
+      db.setSetting(downloads.key(movie), path);
+      expect(await downloads.remove(movie, expectedPath: path), isNull);
+      expect(db.setting(downloads.key(movie)), isNull);
+      final missingFolderPath = '${tmp.path}/missing-folder/video.mp4';
+      db.setSetting(downloads.key(movie), missingFolderPath);
+      expect(
+        await downloads.remove(movie, expectedPath: missingFolderPath),
+        isNull,
+      );
+      expect(db.setting(downloads.key(movie)), isNull);
+    },
+  );
+
+  test(
+    'rejects an outdated confirmation without deleting a newer download',
+    () async {
+      final movie = item('changed');
+      final file = File('${tmp.path}/new.mp4');
+      await file.writeAsString('new');
+      db.setSetting(downloads.key(movie), file.path);
+      expect(
+        await downloads.remove(movie, expectedPath: '${tmp.path}/old.mp4'),
+        isNotNull,
+      );
+      expect(await file.readAsString(), 'new');
+      expect(downloads.localPath(movie), file.path);
+    },
+  );
+
+  test('refuses replaced directories and symlinks', () async {
+    final movie = item('replaced');
+    final folder = await Directory('${tmp.path}/folder').create();
+    db.setSetting(downloads.key(movie), folder.path);
+    expect(await downloads.remove(movie, expectedPath: folder.path), isNotNull);
+    expect(folder.existsSync(), isTrue);
+    expect(db.setting(downloads.key(movie)), folder.path);
+    if (!Platform.isWindows) {
+      final target = File('${tmp.path}/target.mp4');
+      await target.writeAsString('keep');
+      final link = await Link('${tmp.path}/link.mp4').create(target.path);
+      db.setSetting(downloads.key(movie), link.path);
+      expect(await downloads.remove(movie, expectedPath: link.path), isNotNull);
+      expect(await target.readAsString(), 'keep');
+      expect(link.existsSync(), isTrue);
+    }
+  });
+
+  test(
+    'failed deletion retains the download and allows retry',
+    () async {
+      final movie = item('locked');
+      final parent = await Directory('${tmp.path}/locked').create();
+      final file = File('${parent.path}/video.mp4');
+      await file.writeAsString('video');
+      db.setSetting(downloads.key(movie), file.path);
+      for (final mode in ['500', '000']) {
+        expect(Process.runSync('chmod', [mode, parent.path]).exitCode, 0);
+        try {
+          expect(
+            await downloads.remove(movie, expectedPath: file.path),
+            contains('Não foi possível remover'),
+          );
+          expect(db.setting(downloads.key(movie)), file.path);
+          expect(downloads.isRemoving(movie), isFalse);
+        } finally {
+          Process.runSync('chmod', ['700', parent.path]);
+        }
+        expect(file.existsSync(), isTrue);
+      }
+      expect(await downloads.remove(movie, expectedPath: file.path), isNull);
+    },
+    skip: !Platform.isLinux,
+  );
+
+  test(
+    'removal blocks duplicate requests and new transfers until complete',
+    () async {
+      final movie = item('busy');
+      final file = File('${tmp.path}/busy.mp4');
+      await file.writeAsString('video');
+      db.setSetting(downloads.key(movie), file.path);
+      final removal = downloads.remove(movie, expectedPath: file.path);
+      expect(downloads.isRemoving(movie), isTrue);
+      expect(await downloads.remove(movie, expectedPath: file.path), isNotNull);
+      await downloads.start(movie);
+      expect(downloads.jobs, isEmpty);
+      expect(await removal, isNull);
+      expect(downloads.isRemoving(movie), isFalse);
+    },
+  );
 
   test('duplicate starts share one transfer and limit is two', () async {
     final entered = Completer<void>();

@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- **Remover downloads:** clique em **Baixado** e confirme **Remover download** para apagar a cópia local de um filme ou episódio. O título, o histórico e os favoritos são preservados, e o botão volta a **Baixar**.
+
 - **Baixar filmes e episódios:** arquivos diretos salvos em Downloads/Glyph Player, com progresso, cancelamento e até dois downloads simultâneos. Assistir usa o arquivo local após concluir. HLS/DASH não são suportados; transferências interrompidas podem ser iniciadas novamente.
 
 

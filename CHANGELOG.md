@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-12-06
+
+- **Novidades após atualização:** na primeira abertura depois de atualizar, o app exibe um modal com as alterações da nova versão.
+
 ## 0.7.0 - 2026-12-06
 
 - **Episódios sincronizados nas telas:** marcações de assistido, progresso e Continuar assistindo refletem o histórico recebido de outro dispositivo. Episódios com mesmo título, temporada e número são associados mesmo quando a lista não informa o ano.

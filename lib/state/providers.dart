@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -38,6 +39,10 @@ final playlistUrlStoreProvider = Provider<PlaylistUrlStore>(
 
 final appVersionProvider = FutureProvider<String>(
   (ref) async => (await PackageInfo.fromPlatform()).version,
+);
+
+final changelogProvider = FutureProvider<String>(
+  (ref) => rootBundle.loadString('CHANGELOG.md'),
 );
 
 /// The newer release on GitHub, or null when up to date or the check failed

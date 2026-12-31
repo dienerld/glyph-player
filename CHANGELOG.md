@@ -1,5 +1,11 @@
 # Changelog
 
+## Próxima versão
+
+- **Próximo episódio também em tela cheia:** o aviso "A seguir", no último minuto, e a contagem para o próximo episódio agora aparecem em tela cheia.
+- **Atalhos do player funcionam desde a abertura:** em janela, os filmes e séries ignoravam o teclado, e o ao vivo ignorava espaço e `M`. Agora todos respondem em janela e em tela cheia, e segurar uma tecla como `F` ou espaço não repete a ação.
+- **Episódio não continua tocando ao voltar:** sair de um filme ou episódio deixava o vídeo rodando em segundo plano, e cada novo episódio aberto somava mais um player. Agora ele é encerrado ao voltar.
+
 ## 0.7.1 - 2026-12-06
 
 - **Novidades após atualização:** na primeira abertura depois de atualizar, o app exibe um modal com as alterações da nova versão.

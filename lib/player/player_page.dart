@@ -37,7 +37,22 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   late final PlayerConnection _connection = PlayerConnection.of(_player);
   late final VideoControlsBuilder _videoControls = loadingVideoControls(
     _connection,
+    shortcuts: _shortcuts,
   );
+  late final Map<ShortcutActivator, VoidCallback> _shortcuts = {
+    pressOnce(LogicalKeyboardKey.space): _player.playOrPause,
+    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _zap(-1),
+    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _zap(1),
+    const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+        _seekBy(-_seekStep),
+    const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+        _seekBy(_seekStep),
+    pressOnce(LogicalKeyboardKey.keyM): () =>
+        _player.setVolume(_player.state.volume == 0 ? 100 : 0),
+    pressOnce(LogicalKeyboardKey.keyF): () =>
+        _videoKey.currentState?.toggleFullscreen(),
+    pressOnce(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+  };
   final _videoKey = GlobalKey<VideoState>();
   late int _index = widget.index;
   bool _panel = false;
@@ -108,16 +123,14 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     super.dispose();
   }
 
-  void _toggleFullscreen() => _videoKey.currentState?.toggleFullscreen();
-
   void _seekBy(Duration delta) {
+    if (!_seekable) return;
     final target = _player.state.position + delta;
     _player.seek(target < Duration.zero ? Duration.zero : target);
   }
 
   /// Live-TV controls: previous/next channel of the group, play/pause, volume,
-  /// fullscreen. Shortcuts are replaced so up/down keep meaning "zap" (the
-  /// defaults seek and change volume) and also work inside fullscreen.
+  /// fullscreen. The default shortcuts are off; [_shortcuts] replaces them.
   MaterialDesktopVideoControlsThemeData _controls({required bool fullscreen}) {
     Widget zapButton(String tip, IconData icon, int delta) => Tooltip(
       message: tip,
@@ -144,22 +157,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       automaticallyImplySkipNextButton: false,
       automaticallyImplySkipPreviousButton: false,
       buttonBarButtonColor: Tokens.text,
-      keyboardShortcuts: {
-        const SingleActivator(LogicalKeyboardKey.space): _player.playOrPause,
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _zap(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _zap(1),
-        const SingleActivator(LogicalKeyboardKey.keyM): () =>
-            _player.setVolume(_player.state.volume == 0 ? 100 : 0),
-        const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).pop(),
-        if (_seekable) ...{
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-              _seekBy(-_seekStep),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-              _seekBy(_seekStep),
-        },
-      },
+      keyboardShortcuts: const {},
       // Keep the bar clear of the channel panel (which is not shown in fullscreen).
       bottomButtonBarMargin: barMargin,
       bottomButtonBar: [
@@ -184,122 +182,106 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final reduce = MediaQuery.of(context).disableAnimations;
     final fav = db.isFavorite(_current.type, _current.id);
     return CallbackShortcuts(
+      // Again around the whole page, for when the focus is in the channel panel.
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _zap(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _zap(1),
-        const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
-        const SingleActivator(LogicalKeyboardKey.keyL): () =>
+        ..._shortcuts,
+        pressOnce(LogicalKeyboardKey.keyL): () =>
             setState(() => _panel = !_panel),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).pop(),
-        if (_seekable) ...{
-          const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-              _seekBy(-_seekStep),
-          const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-              _seekBy(_seekStep),
-        },
       },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          body: MouseRegion(
-            onHover: (_) => _poke(),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: MaterialDesktopVideoControlsTheme(
-                    normal: _controls(fullscreen: false),
-                    fullscreen: _controls(fullscreen: true),
-                    child: Video(
-                      key: _videoKey,
-                      controller: _video,
-                      controls: _videoControls,
-                    ),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: MouseRegion(
+          onHover: (_) => _poke(),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: MaterialDesktopVideoControlsTheme(
+                  normal: _controls(fullscreen: false),
+                  fullscreen: _controls(fullscreen: true),
+                  child: Video(
+                    key: _videoKey,
+                    controller: _video,
+                    controls: _videoControls,
                   ),
                 ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: AnimatedOpacity(
-                    opacity: _chrome ? 1 : 0,
-                    duration: reduce ? Duration.zero : Tokens.hover,
-                    child: IconButton(
-                      tooltip: 'Voltar',
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
+              ),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: AnimatedOpacity(
+                  opacity: _chrome ? 1 : 0,
+                  duration: reduce ? Duration.zero : Tokens.hover,
+                  child: IconButton(
+                    tooltip: 'Voltar',
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: _edgeWidth,
-                  child: MouseRegion(
-                    opaque: false,
-                    onEnter: (_) => _edgeEnter(),
-                    onExit: (_) => _edge?.cancel(),
-                  ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: _edgeWidth,
+                child: MouseRegion(
+                  opaque: false,
+                  onEnter: (_) => _edgeEnter(),
+                  onExit: (_) => _edge?.cancel(),
                 ),
-                AnimatedPositioned(
-                  duration: reduce ? Duration.zero : Tokens.slide,
-                  curve: Tokens.slideCurve,
-                  top: 0,
-                  bottom: 0,
-                  right: _panel ? 0 : -_panelWidth,
-                  width: _panelWidth,
-                  child: MouseRegion(
-                    onExit: (_) => setState(() => _panel = false),
-                    child: Material(
-                      color: Tokens.panel.withValues(alpha: 0.94),
-                      child: Column(
-                        children: [
-                          ListTile(
-                            title: Text(
-                              _current.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              _current.group,
-                              maxLines: 1,
-                              style: const TextStyle(color: Tokens.textDim),
-                            ),
-                            trailing: IconButton(
-                              tooltip: fav
-                                  ? 'Remover dos favoritos'
-                                  : 'Favoritar',
-                              icon: Icon(
-                                fav ? Icons.star : Icons.star_border,
-                                color: fav ? Tokens.accent : null,
-                              ),
-                              onPressed: () {
-                                db.setFavorite(
-                                  _current.type,
-                                  _current.id,
-                                  !fav,
-                                );
-                                ref.invalidate(favoritesProvider);
-                                setState(() {});
-                              },
-                            ),
+              ),
+              AnimatedPositioned(
+                duration: reduce ? Duration.zero : Tokens.slide,
+                curve: Tokens.slideCurve,
+                top: 0,
+                bottom: 0,
+                right: _panel ? 0 : -_panelWidth,
+                width: _panelWidth,
+                child: MouseRegion(
+                  onExit: (_) => setState(() => _panel = false),
+                  child: Material(
+                    color: Tokens.panel.withValues(alpha: 0.94),
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            _current.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          const Divider(height: 1, color: Tokens.line),
-                          Expanded(
-                            child: QueueList(
-                              queue: widget.queue,
-                              index: _index,
-                              onSelect: (i) => _zap(i - _index),
-                            ),
+                          subtitle: Text(
+                            _current.group,
+                            maxLines: 1,
+                            style: const TextStyle(color: Tokens.textDim),
                           ),
-                        ],
-                      ),
+                          trailing: IconButton(
+                            tooltip: fav
+                                ? 'Remover dos favoritos'
+                                : 'Favoritar',
+                            icon: Icon(
+                              fav ? Icons.star : Icons.star_border,
+                              color: fav ? Tokens.accent : null,
+                            ),
+                            onPressed: () {
+                              db.setFavorite(_current.type, _current.id, !fav);
+                              ref.invalidate(favoritesProvider);
+                              setState(() {});
+                            },
+                          ),
+                        ),
+                        const Divider(height: 1, color: Tokens.line),
+                        Expanded(
+                          child: QueueList(
+                            queue: widget.queue,
+                            index: _index,
+                            onSelect: (i) => _zap(i - _index),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

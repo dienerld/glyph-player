@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../ui/theme.dart';
@@ -10,10 +11,15 @@ import 'player_connection.dart';
 /// attempt failed. Passed as
 /// `Video.controls`, so it also shows in fullscreen (a separate route that
 /// rebuilds the controls). The controls' own spinner is turned off with
-/// [noBufferingIndicator].
-VideoControlsBuilder loadingVideoControls(PlayerConnection connection) =>
-    (state) => Stack(
-      fit: StackFit.expand,
+/// [noBufferingIndicator]. See [PlayerSurface] for [shortcuts] and [prompt].
+VideoControlsBuilder loadingVideoControls(
+  PlayerConnection connection, {
+  required Map<ShortcutActivator, VoidCallback> shortcuts,
+  Widget? prompt,
+}) =>
+    (state) => PlayerSurface(
+      shortcuts: shortcuts,
+      prompt: prompt,
       children: [
         MaterialDesktopVideoControls(state),
         ListenableBuilder(
@@ -34,6 +40,44 @@ VideoControlsBuilder loadingVideoControls(PlayerConnection connection) =>
         ),
       ],
     );
+
+/// Everything drawn over the picture, built once in the player page and once
+/// more in the fullscreen route.
+///
+/// [shortcuts] wrap all of it, so they work whichever child has the focus. The
+/// video controls take the focus on their own: an `autofocus` above this widget
+/// would win over theirs and leave the keys without a handler.
+///
+/// While in fullscreen the page below stays mounted, so [prompt] is only built
+/// in the visible route; otherwise its countdown would run twice.
+class PlayerSurface extends StatelessWidget {
+  const PlayerSurface({
+    super.key,
+    required this.shortcuts,
+    required this.children,
+    this.prompt,
+  });
+  final Map<ShortcutActivator, VoidCallback> shortcuts;
+  final List<Widget> children;
+  final Widget? prompt;
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: shortcuts,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        ...children,
+        if (prompt != null && (ModalRoute.isCurrentOf(context) ?? true))
+          prompt!,
+      ],
+    ),
+  );
+}
+
+/// A shortcut for an on/off action, which holding the key must not repeat.
+SingleActivator pressOnce(LogicalKeyboardKey key) =>
+    SingleActivator(key, includeRepeats: false);
 
 Widget noBufferingIndicator(BuildContext _) => const SizedBox.shrink();
 

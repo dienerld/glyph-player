@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../data/database.dart';
+import '../../data/history_sync.dart';
 import '../../data/movie_title.dart';
 import '../../data/resume.dart';
 import '../../player/loading_controls.dart';
@@ -46,13 +47,24 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
   late final PlayerConnection _connection = PlayerConnection.of(_player);
   late final VideoControlsBuilder _videoControls = loadingVideoControls(
     _connection,
+    shortcuts: _shortcuts(),
+    prompt: ListenableBuilder(
+      listenable: Listenable.merge([_cursor, _upNext, _showBanner]),
+      builder: (_, _) => _nextPrompt(),
+    ),
   );
   final _videoKey = GlobalKey<VideoState>();
   late final Db _db = ref.read(dbProvider);
+
+  // Read up front: `ref` can no longer be used in dispose.
+  late final HistorySync _historySync;
   late int _index = widget.index;
   late final ValueNotifier<int> _cursor = ValueNotifier(widget.index);
-  int? _upNext;
-  bool _showBanner = false;
+
+  // Listened to by the prompt itself: the fullscreen route is not rebuilt by
+  // this page's setState.
+  final _upNext = ValueNotifier<int?>(null);
+  final _showBanner = ValueNotifier(false);
   bool _bannerDismissed = false;
   StreamSubscription<Duration>? _positionSub;
 
@@ -67,6 +79,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
   @override
   void initState() {
     super.initState();
+    _historySync = ref.read(historySyncProvider);
     _completedSub = _player.stream.completed.listen((done) {
       if (done) _onCompleted();
     });
@@ -109,7 +122,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     if (!reachedEnd(pos.inMilliseconds, dur.inMilliseconds)) return;
     _markFinished();
     final next = widget.nextOf?.call(_index);
-    if (next != null && mounted) setState(() => _upNext = next);
+    if (next != null && mounted) _upNext.value = next;
   }
 
   /// Records the current item as fully watched and stops further saves.
@@ -132,11 +145,11 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     final next = widget.nextOf?.call(_index);
     final show =
         next != null &&
-        _upNext == null &&
+        _upNext.value == null &&
         !_bannerDismissed &&
         !_finished &&
         nearEnd(pos.inMilliseconds, _player.state.duration.inMilliseconds);
-    if (show != _showBanner && mounted) setState(() => _showBanner = show);
+    if (mounted) _showBanner.value = show;
   }
 
   /// Switches to another item of the queue, keeping the progress of the one
@@ -144,18 +157,16 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
   void _goTo(int index) {
     _save();
     _db.endHistoryPlayback(_item.type, _item.id);
-    unawaited(ref.read(historySyncProvider).sync());
-    setState(() {
-      _index = index;
-      _upNext = null;
-      _showBanner = false;
-    });
+    unawaited(_historySync.sync());
+    setState(() => _index = index);
+    _upNext.value = null;
+    _showBanner.value = false;
     _cursor.value = index;
     _openCurrent();
   }
 
   void _advance() {
-    final next = _upNext;
+    final next = _upNext.value;
     if (next != null) _goTo(next);
   }
 
@@ -184,12 +195,66 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     _completedSub?.cancel();
     _positionSub?.cancel();
     _cursor.dispose();
+    _upNext.dispose();
+    _showBanner.dispose();
     _save();
     _db.endHistoryPlayback(_item.type, _item.id);
-    unawaited(ref.read(historySyncProvider).sync());
+    unawaited(_historySync.sync());
     _connection.dispose();
     _player.dispose();
     super.dispose();
+  }
+
+  Map<ShortcutActivator, VoidCallback> _shortcuts() {
+    void step(int? Function(int index)? of) {
+      final target = of?.call(_index);
+      if (target != null) _goTo(target);
+    }
+
+    void volume(double delta) =>
+        _player.setVolume((_player.state.volume + delta).clamp(0, 100));
+    return {
+      pressOnce(LogicalKeyboardKey.space): _player.playOrPause,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+          _seekBy(-_seekStep),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+          _seekBy(_seekStep),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => volume(5),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => volume(-5),
+      pressOnce(LogicalKeyboardKey.keyF): () =>
+          _videoKey.currentState?.toggleFullscreen(),
+      pressOnce(LogicalKeyboardKey.keyM): () =>
+          _player.setVolume(_player.state.volume == 0 ? 100 : 0),
+      pressOnce(LogicalKeyboardKey.escape): () => Navigator.of(context).pop(),
+      pressOnce(LogicalKeyboardKey.keyN): () => step(widget.nextOf),
+      pressOnce(LogicalKeyboardKey.keyP): () => step(widget.previousOf),
+    };
+  }
+
+  /// "Next episode" banner in the last minute, or the countdown at the end.
+  Widget _nextPrompt() {
+    final upNext = _upNext.value;
+    if (upNext != null) {
+      return AutoAdvanceOverlay(
+        key: ValueKey(upNext),
+        title: widget.queue[upNext].name,
+        onNow: _advance,
+        onCancel: () => _upNext.value = null,
+      );
+    }
+    final next = _showBanner.value ? widget.nextOf?.call(_index) : null;
+    if (next == null) return const SizedBox.shrink();
+    return NextEpisodeBanner(
+      title: widget.queue[next].name,
+      onSkip: () {
+        _markFinished(); // skipping from the banner means "seen"
+        _goTo(next);
+      },
+      onDismiss: () {
+        _bannerDismissed = true;
+        _showBanner.value = false;
+      },
+    );
   }
 
   MaterialDesktopVideoControlsThemeData _controls() {
@@ -232,33 +297,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
       automaticallyImplySkipNextButton: false,
       automaticallyImplySkipPreviousButton: false,
       buttonBarButtonColor: Tokens.text,
-      keyboardShortcuts: {
-        const SingleActivator(LogicalKeyboardKey.space): _player.playOrPause,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-            _seekBy(-_seekStep),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-            _seekBy(_seekStep),
-        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            _player.setVolume((_player.state.volume + 5).clamp(0, 100)),
-        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            _player.setVolume((_player.state.volume - 5).clamp(0, 100)),
-        const SingleActivator(LogicalKeyboardKey.keyF): () =>
-            _videoKey.currentState?.toggleFullscreen(),
-        const SingleActivator(LogicalKeyboardKey.keyM): () =>
-            _player.setVolume(_player.state.volume == 0 ? 100 : 0),
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).pop(),
-        if (hasEpisodes) ...{
-          const SingleActivator(LogicalKeyboardKey.keyN): () {
-            final t = widget.nextOf?.call(_cursor.value);
-            if (t != null) _goTo(t);
-          },
-          const SingleActivator(LogicalKeyboardKey.keyP): () {
-            final t = widget.previousOf?.call(_cursor.value);
-            if (t != null) _goTo(t);
-          },
-        },
-      },
+      keyboardShortcuts: const {}, // see [_shortcuts]
       topButtonBar: [
         Tooltip(
           message: 'Voltar (Esc)',
@@ -313,41 +352,13 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     },
     child: Scaffold(
       backgroundColor: Colors.black,
-      body: Focus(
-        autofocus: true,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: MaterialDesktopVideoControlsTheme(
-                normal: _controls(),
-                fullscreen: _controls(),
-                child: Video(
-                  key: _videoKey,
-                  controller: _video,
-                  controls: _videoControls,
-                ),
-              ),
-            ),
-            if (_showBanner && _upNext == null)
-              NextEpisodeBanner(
-                title: widget.queue[widget.nextOf!(_index)!].name,
-                onSkip: () {
-                  _markFinished(); // skipping from the banner means "seen"
-                  _goTo(widget.nextOf!(_index)!);
-                },
-                onDismiss: () => setState(() {
-                  _showBanner = false;
-                  _bannerDismissed = true;
-                }),
-              ),
-            if (_upNext != null)
-              AutoAdvanceOverlay(
-                key: ValueKey(_upNext),
-                title: widget.queue[_upNext!].name,
-                onNow: _advance,
-                onCancel: () => setState(() => _upNext = null),
-              ),
-          ],
+      body: MaterialDesktopVideoControlsTheme(
+        normal: _controls(),
+        fullscreen: _controls(),
+        child: Video(
+          key: _videoKey,
+          controller: _video,
+          controls: _videoControls,
         ),
       ),
     ),

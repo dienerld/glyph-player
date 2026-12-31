@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão
+## 0.7.2 - 2026-12-31
 
 - **Próximo episódio também em tela cheia:** o aviso "A seguir", no último minuto, e a contagem para o próximo episódio agora aparecem em tela cheia.
 - **Atalhos do player funcionam desde a abertura:** em janela, os filmes e séries ignoravam o teclado, e o ao vivo ignorava espaço e `M`. Agora todos respondem em janela e em tela cheia, e segurar uma tecla como `F` ou espaço não repete a ação.

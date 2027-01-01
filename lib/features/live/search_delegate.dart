@@ -4,6 +4,7 @@ import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import '../movies/movie_card.dart';
 import 'channel_card.dart';
+import 'channel_guide.dart';
 
 class ChannelSearchDelegate extends SearchDelegate<void> {
   ChannelSearchDelegate({this.type = 'live'})
@@ -54,9 +55,9 @@ class ChannelSearchDelegate extends SearchDelegate<void> {
               )
             : GridView.builder(
                 padding: const EdgeInsets.all(24),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 190,
-                  mainAxisExtent: Tokens.cardH + 12,
+                  mainAxisExtent: Tokens.cardH + 12 + guideHeight(ref, list),
                   crossAxisSpacing: Tokens.gap,
                   mainAxisSpacing: Tokens.gap,
                 ),

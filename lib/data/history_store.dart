@@ -445,7 +445,7 @@ extension HistoryStore on Db {
   void _reconcileHistoryBindings() {
     if (historyOwner == null || _historyApplying) return;
     final bindings = _db.select(
-      'SELECT b.type,b.local_id,b.content_key,b.descriptor,s.id,s.name,s.grp,s.logo,s.url FROM history_bindings b JOIN streams s ON s.type=b.type AND s.id=b.local_id WHERE b.owner=?',
+      'SELECT b.local_id,b.content_key,b.descriptor,$_cols FROM history_bindings b JOIN streams s ON s.type=b.type AND s.id=b.local_id WHERE b.owner=?',
       [historyOwner],
     );
     for (final binding in bindings) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
+import 'guide.dart';
 import 'history_identity.dart';
 
 import 'content_filter.dart';
@@ -48,9 +49,13 @@ class Channel {
     required this.group,
     required this.logo,
     required this.url,
+    this.guideId = '',
   });
 
   final String type, id, name, group, logo, url;
+
+  /// Key of the channel in [Db.guideAt]; empty when the list gives none.
+  final String guideId;
 }
 
 /// Title search: `title` feeds the trigram index (substring search); `norm`
@@ -66,8 +71,11 @@ CREATE TABLE IF NOT EXISTS streams(
   type TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, grp TEXT NOT NULL,
   logo TEXT NOT NULL, url TEXT NOT NULL, run INTEGER NOT NULL,
   series_name TEXT NOT NULL DEFAULT '', season INTEGER NOT NULL DEFAULT 0,
-  episode INTEGER NOT NULL DEFAULT 0,
+  episode INTEGER NOT NULL DEFAULT 0, guide_id TEXT NOT NULL DEFAULT '',
   PRIMARY KEY(type, id));
+CREATE TABLE IF NOT EXISTS programmes(
+  guide_id TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL,
+  title TEXT NOT NULL, PRIMARY KEY(guide_id, start)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS streams_type_grp ON streams(type, grp);
 CREATE VIRTUAL TABLE IF NOT EXISTS streams_fts USING fts5(
   name, content='streams', content_rowid='rowid',
@@ -106,7 +114,7 @@ const _summaryCols =
     's.grp, s.series_name, MAX(s.logo) AS poster, '
     'COUNT(DISTINCT s.season) AS seasons, COUNT(*) AS episodes';
 
-const _cols = 's.type, s.id, s.name, s.grp, s.logo, s.url';
+const _cols = 's.type, s.id, s.name, s.grp, s.logo, s.url, s.guide_id';
 
 /// Order of a movie or series category grid. [recent] is newest imported
 /// first: upserts keep a row's rowid, so new items carry the highest ones.
@@ -220,6 +228,12 @@ class Db {
         rethrow;
       }
     }
+    if (!cols.contains('guide_id')) {
+      // Filled by the next playlist update.
+      _db.execute(
+        "ALTER TABLE streams ADD COLUMN guide_id TEXT NOT NULL DEFAULT ''",
+      );
+    }
     _db.execute(
       'CREATE INDEX IF NOT EXISTS streams_series ON streams(type, grp, series_name)',
     );
@@ -281,12 +295,12 @@ class Db {
 
   void upsertBatch(List<StreamEntry> entries, int run) {
     final stmt = _db.prepare(
-      'INSERT INTO streams(type,id,name,grp,logo,url,run,series_name,season,episode) '
-      'VALUES(?,?,?,?,?,?,?,?,?,?) '
+      'INSERT INTO streams(type,id,name,grp,logo,url,run,series_name,season,episode,guide_id) '
+      'VALUES(?,?,?,?,?,?,?,?,?,?,?) '
       'ON CONFLICT(type,id) DO UPDATE SET name=excluded.name, grp=excluded.grp, '
       'logo=excluded.logo, url=excluded.url, run=excluded.run, '
       'series_name=excluded.series_name, season=excluded.season, '
-      'episode=excluded.episode',
+      'episode=excluded.episode, guide_id=excluded.guide_id',
     );
     _db.execute('BEGIN');
     try {
@@ -302,6 +316,7 @@ class Db {
           e.seriesName,
           e.season,
           e.episode,
+          e.guideId,
         ]);
       }
       _db.execute('COMMIT');
@@ -430,6 +445,79 @@ class Db {
       [type, type, recentsLimit],
     );
   }
+
+  /// Replaces the whole programme guide, or keeps the current one on failure.
+  void replaceGuide(Iterable<(String guideId, Programme)> programmes) {
+    final stmt = _db.prepare(
+      'INSERT OR REPLACE INTO programmes(guide_id,start,stop,title) '
+      'VALUES(?,?,?,?)',
+    );
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      _db.execute('DELETE FROM programmes');
+      for (final (id, p) in programmes) {
+        stmt.execute([id, _seconds(p.start), _seconds(p.stop), p.title]);
+      }
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      stmt.close();
+    }
+  }
+
+  /// What is on at [now], and what comes next within 12 hours, per guide id.
+  /// Where programmes overlap, the one that started last is on.
+  Map<String, NowNext> guideAt(DateTime now) {
+    final at = _seconds(now);
+    // SQLite takes the other columns from the row that has the MAX or MIN.
+    Map<String, Programme> pick(String start, String where, List<int> args) => {
+      for (final r in _db.select(
+        'SELECT guide_id, $start AS start, stop, title FROM programmes '
+        'WHERE $where GROUP BY guide_id',
+        args,
+      ))
+        r['guide_id'] as String: Programme(
+          start: _fromSeconds(r['start'] as int),
+          stop: _fromSeconds(r['stop'] as int),
+          title: r['title'] as String,
+        ),
+    };
+    final on = pick('MAX(start)', 'start <= ? AND stop > ?', [at, at]);
+    final next = pick('MIN(start)', 'start > ? AND start < ?', [
+      at,
+      at + const Duration(hours: 12).inSeconds,
+    ]);
+    return {
+      for (final id in {...on.keys, ...next.keys})
+        id: NowNext(now: on[id], next: next[id]),
+    };
+  }
+
+  /// The programme on at [now], if any, and every later one of a channel.
+  List<Programme> schedule(String guideId, DateTime now) {
+    final at = _seconds(now);
+    return [
+      for (final r in _db.select(
+        'SELECT start, stop, title FROM programmes '
+        'WHERE guide_id = ?1 AND stop > ?2 AND start >= COALESCE('
+        '(SELECT MAX(start) FROM programmes '
+        'WHERE guide_id = ?1 AND start <= ?2 AND stop > ?2), ?2) '
+        'ORDER BY start',
+        [guideId, at],
+      ))
+        Programme(
+          start: _fromSeconds(r['start'] as int),
+          stop: _fromSeconds(r['stop'] as int),
+          title: r['title'] as String,
+        ),
+    ];
+  }
+
+  static int _seconds(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+  static DateTime _fromSeconds(int s) =>
+      DateTime.fromMillisecondsSinceEpoch(s * 1000);
 
   String? setting(String key) {
     final r = _db.select('SELECT value FROM settings WHERE key=?', [key]);
@@ -716,6 +804,7 @@ class Db {
     group: r['grp'] as String,
     logo: r['logo'] as String,
     url: r['url'] as String,
+    guideId: r['guide_id'] as String,
   );
 
   List<Channel> _channels(String sql, List<Object?> args) =>

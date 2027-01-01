@@ -1,3 +1,4 @@
+import 'guide.dart';
 import 'series_title.dart';
 import 'stream_entry.dart';
 
@@ -78,5 +79,6 @@ StreamEntry? _entry(String inf, String url) {
     seriesName: series?.name ?? '',
     season: series?.season ?? 0,
     episode: series?.episode ?? 0,
+    guideId: type == StreamType.live ? normalizeGuideId(attrs['tvg-id']) : '',
   );
 }

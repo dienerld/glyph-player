@@ -7,6 +7,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../data/database.dart';
+import '../data/guide.dart';
+import '../features/live/channel_guide.dart';
+import '../features/live/channel_schedule.dart';
 import '../state/providers.dart';
 import '../ui/theme.dart';
 import 'loading_controls.dart';
@@ -55,6 +58,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   };
   final _videoKey = GlobalKey<VideoState>();
   late int _index = widget.index;
+
+  /// [_index] for the controls, which this page's setState does not rebuild.
+  late final _cursor = ValueNotifier(widget.index);
   bool _panel = false;
   bool _chrome = true; // back button, shown while the mouse is active
   Timer? _hide, _edge;
@@ -109,6 +115,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   void _zap(int delta) {
     setState(() => _index = zapIndex(_index, delta, widget.queue.length));
+    _cursor.value = _index;
     _open();
     _poke();
   }
@@ -118,6 +125,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     _hide?.cancel();
     _edge?.cancel();
     _durationSub?.cancel();
+    _cursor.dispose();
     _connection.dispose();
     _player.dispose();
     super.dispose();
@@ -158,6 +166,19 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       automaticallyImplySkipPreviousButton: false,
       buttonBarButtonColor: Tokens.text,
       keyboardShortcuts: const {},
+      // Beside the back button, which only the window has.
+      topButtonBarMargin: barMargin.copyWith(
+        top: 8,
+        left: fullscreen ? 16 : 64,
+      ),
+      topButtonBar: [
+        Expanded(
+          child: ValueListenableBuilder<int>(
+            valueListenable: _cursor,
+            builder: (_, i, _) => PlayerProgrammes(channel: widget.queue[i]),
+          ),
+        ),
+      ],
       // Keep the bar clear of the channel panel (which is not shown in fullscreen).
       bottomButtonBarMargin: barMargin,
       bottomButtonBar: [
@@ -273,6 +294,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                           child: QueueList(
                             queue: widget.queue,
                             index: _index,
+                            guide: ref.watch(guideProvider),
                             onSelect: (i) => _zap(i - _index),
                           ),
                         ),
@@ -297,7 +319,9 @@ class QueueList extends StatefulWidget {
     required this.queue,
     required this.index,
     required this.onSelect,
+    this.guide = const {},
   });
+  final Map<String, NowNext> guide;
   final List<Channel> queue;
   final int index;
   final void Function(int) onSelect;
@@ -307,7 +331,9 @@ class QueueList extends StatefulWidget {
 }
 
 class _QueueListState extends State<QueueList> {
-  static const _extent = 48.0;
+  /// Two lines when the guide knows any of the channels.
+  double get _extent =>
+      widget.queue.any((c) => widget.guide.containsKey(c.guideId)) ? 64 : 48;
   ScrollController? _scroll;
 
   double _centred(double viewport) =>
@@ -350,6 +376,7 @@ class _QueueListState extends State<QueueList> {
         itemCount: widget.queue.length,
         itemBuilder: (_, i) {
           final sel = i == widget.index;
+          final programme = widget.guide[widget.queue[i].guideId]?.now;
           return ListTile(
             dense: true,
             tileColor: sel ? Tokens.accentDim : null,
@@ -361,6 +388,23 @@ class _QueueListState extends State<QueueList> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            subtitle: programme == null
+                ? null
+                : Text(
+                    programme.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Tokens.textDim),
+                  ),
+            trailing: widget.guide.containsKey(widget.queue[i].guideId)
+                ? IconButton(
+                    tooltip: 'Programação',
+                    iconSize: 18,
+                    color: Tokens.textDim,
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    onPressed: () => showSchedule(context, widget.queue[i]),
+                  )
+                : null,
             onTap: () => widget.onSelect(i),
           );
         },

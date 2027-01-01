@@ -2,11 +2,12 @@
 
 Player de IPTV para desktop (Linux e Windows) que lê a **sua própria lista M3U_plus**, mesmo com 50 MB ou mais, sem travar quando a lista é atualizada. Um produto da Glyph. Página do produto: https://dienerld.github.io/glyph-player/
 
-Tudo fica na sua máquina por padrão: sem conta, sem API remota, sem EPG. O app só se conecta ao que a sua lista aponta (a própria lista, as miniaturas e os streams) e ao GitHub, para verificar se há versão nova. Com uma chave do TMDB, também busca metadados. Se você ativar **Histórico na nuvem**, envia títulos e progresso à sua conta no Supabase; o código de acesso é enviado por e-mail pelo Resend. Ambos são opcionais.
+Tudo fica na sua máquina por padrão: sem conta e sem API remota. O app só se conecta ao que a sua lista aponta (a própria lista, as miniaturas, os streams e o guia de programação do mesmo servidor) e ao GitHub, para verificar se há versão nova. Com uma chave do TMDB, também busca metadados. Se você ativar **Histórico na nuvem**, envia títulos e progresso à sua conta no Supabase; o código de acesso é enviado por e-mail pelo Resend. Ambos são opcionais.
 
 ## O que faz
 
 - **Ao vivo:** canais por categoria (as versões de um canal ficam juntas: SD, HD, FHD, 4K, H265), busca, recentes, favoritos, troca de canal com ↑/↓ e painel lateral de canais. Entradas "ao vivo" que na verdade são vídeos permitem avançar e voltar 10 s com ← e →.
+- **Guia de programação:** nos canais que têm guia, o programa no ar aparece no card e na lista lateral, e o player mostra agora e a seguir; passe o mouse ali para ver os 4 próximos. O botão **Programação**, no card e na lista lateral, abre a lista completa do canal. Funciona com listas do tipo `get.php`, cujo servidor costuma oferecer o guia com o mesmo login. Ele se atualiza a cada 12 horas; sem guia, tudo continua igual.
 - **Filmes:** escolha a categoria e veja a grade de filmes (título, ano e etiquetas como 4K), busca por qualquer trecho do título (em todas as categorias ou só na aberta), ordenação (recentes, A → Z, Z → A), favoritos, "Continuar assistindo" e retomada de onde parou. Com a chave do TMDB (opcional), mostra pôster e nota, e um clique no filme abre os detalhes com sinopse na própria grade, logo abaixo da linha dele.
 - **Séries:** agrupadas por distribuidora (Netflix, Disney+, Globoplay…) e depois série → temporada → episódio. Busca e ordenação como nos filmes, favoritos, "Continuar assistindo", episódio anterior/próximo e auto-avançar ("A seguir" no último minuto). Com a chave do TMDB (opcional), mostra nota e sinopse.
 - **Áudio e legendas:** em filmes e séries, escolha o idioma do áudio e a legenda entre os que vêm no arquivo. A escolha vale para os próximos filmes e episódios.

@@ -12,6 +12,7 @@ import '../data/downloader.dart';
 import '../data/importer.dart';
 import '../data/media_downloads.dart';
 import '../data/history_remote.dart';
+import '../data/guide.dart';
 import '../data/history_sync.dart';
 import '../data/playlist_url_store.dart';
 import '../data/task_queue.dart';
@@ -563,6 +564,7 @@ class ImportController extends Notifier<ImportState> {
         ..invalidate(favoritesProvider)
         ..invalidate(movieFavoritesProvider)
         ..invalidate(recentsProvider);
+      unawaited(ref.read(guideUpdaterProvider.notifier).refresh());
     } catch (e) {
       state = ImportFailed(_describe(e));
     } finally {
@@ -583,6 +585,68 @@ String _describe(Object e) => switch (e) {
 
 final importControllerProvider =
     NotifierProvider<ImportController, ImportState>(ImportController.new);
+
+/// What is on now and next, by [Channel.guideId]. Recomputed every minute.
+final guideProvider = Provider<Map<String, NowNext>>((ref) {
+  final guide = ref.watch(dbProvider).guideAt(DateTime.now());
+  if (guide.isNotEmpty) {
+    final tick = Timer(const Duration(minutes: 1), ref.invalidateSelf);
+    ref.onDispose(tick.cancel);
+  }
+  return guide;
+});
+
+/// Keeps the programme guide fresh in the background. The state is when it was
+/// last updated, or null if never. Failures are silent: the previous guide
+/// stays, and channels without one look as they always did.
+class GuideUpdater extends Notifier<DateTime?> {
+  static const _setting = 'guide_updated_at';
+  static const _maxAge = Duration(hours: 12);
+  bool _running = false, _disposed = false;
+
+  @override
+  DateTime? build() {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    final ms = int.tryParse(ref.watch(dbProvider).setting(_setting) ?? '');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  Future<void> refreshIfStale() async {
+    final last = state;
+    if (last != null && DateTime.now().difference(last) < _maxAge) return;
+    await refresh();
+  }
+
+  Future<void> refresh() async {
+    if (_running) return;
+    _running = true;
+    final db = ref.read(dbProvider);
+    final paths = ref.read(appPathsProvider);
+    final store = ref.read(playlistUrlStoreProvider);
+    final file = File('${paths.downloadPath}.guide');
+    try {
+      final url = guideUrl(await store.read() ?? '');
+      if (url == null) return;
+      await downloadTo(url, file);
+      await importGuide(paths.dbPath, file);
+      if (_disposed) return;
+      final now = DateTime.now();
+      db.setSetting(_setting, '${now.millisecondsSinceEpoch}');
+      state = now;
+      ref.invalidate(guideProvider);
+    } catch (_) {
+      // Not logged: the exception may carry the URL and its credentials.
+    } finally {
+      _running = false;
+      if (await file.exists()) await file.delete();
+    }
+  }
+}
+
+final guideUpdaterProvider = NotifierProvider<GuideUpdater, DateTime?>(
+  GuideUpdater.new,
+);
 
 final mediaDownloadsProvider = ChangeNotifierProvider<MediaDownloads>(
   (ref) => MediaDownloads(ref.watch(dbProvider)),

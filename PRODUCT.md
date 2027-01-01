@@ -20,11 +20,11 @@ Replace Hypnotix. Browse and watch live channels from a 50 MB+ local playlist (~
 
 ## Capabilities and Constraints
 
-Live only in v1. Local data only, no EPG, no remote APIs besides the playlist URL. Embedded mpv playback. Categories come from group-title.
+Live only in v1. Local data only, no remote APIs besides the playlist server (list and programme guide). Embedded mpv playback. Categories come from group-title.
 
 ## Evidence on Hand
 
-Real playlist in the repo root (git-ignored). Channel logos are remote image URLs of uneven quality (imgur, wikimedia, tmdb); some entries have none. No EPG, no program art.
+Real playlist in the repo root (git-ignored). Channel logos are remote image URLs of uneven quality (imgur, wikimedia, tmdb); some entries have none. The programme guide (now/next) covers under half of the channels and has no program art.
 
 ## Product Principles
 

@@ -20,6 +20,9 @@ class Tokens {
   static const railWidth = 72.0;
   static const cardW = 168.0, cardH = 112.0;
   static const wideW = 240.0, wideH = 135.0;
+
+  /// Extra card height for the programme that is on.
+  static const guideH = 26.0;
   static const hover = Duration(milliseconds: 120);
   static const slide = Duration(milliseconds: 220);
   static const slideCurve = Cubic(0.16, 1, 0.3, 1);

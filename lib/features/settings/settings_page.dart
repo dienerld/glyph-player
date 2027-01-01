@@ -11,6 +11,11 @@ void openSettings(BuildContext context) => Navigator.of(
   context,
 ).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
 
+String _dateTime(DateTime t) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  return '${two(t.day)}/${two(t.month)} às ${two(t.hour)}:${two(t.minute)}';
+}
+
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
   @override
@@ -116,6 +121,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   onPressed: s is ImportRunning ? null : _save,
                   child: const Text('Salvar e atualizar'),
                 ),
+                const SizedBox(height: 12),
+                Text(switch (ref.watch(guideUpdaterProvider)) {
+                  null =>
+                    'Guia de programação: ainda não baixado. Ele vem do '
+                        'servidor da sua lista, quando disponível.',
+                  final t =>
+                    'Guia de programação atualizado em ${_dateTime(t)}.',
+                }, style: const TextStyle(color: Tokens.textDim)),
                 const SizedBox(height: 24),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

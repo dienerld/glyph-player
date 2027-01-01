@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import 'channel_card.dart';
+import 'channel_guide.dart';
 
 /// One live category's channels as a grid (the "Categorias" view).
 class LiveGroupPage extends ConsumerWidget {
@@ -28,9 +29,9 @@ class LiveGroupPage extends ConsumerWidget {
         error: (e, _) => Center(child: Text('Erro: $e')),
         data: (list) => GridView.builder(
           padding: const EdgeInsets.all(24),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: Tokens.cardW,
-            mainAxisExtent: Tokens.cardH + 12,
+            mainAxisExtent: Tokens.cardH + 12 + guideHeight(ref, list),
             crossAxisSpacing: Tokens.gap,
             mainAxisSpacing: Tokens.gap,
           ),

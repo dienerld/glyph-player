@@ -11,6 +11,7 @@ class StreamEntry {
     this.seriesName = '',
     this.season = 0,
     this.episode = 0,
+    this.guideId = '',
   });
 
   final StreamType type;
@@ -21,4 +22,7 @@ class StreamEntry {
   final String url;
   final String seriesName;
   final int season, episode;
+
+  /// The channel's id in the programme guide (`tvg-id`), lower case.
+  final String guideId;
 }

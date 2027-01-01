@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/database.dart';
 import '../../ui/theme.dart';
 import 'channel_card.dart';
+import 'channel_guide.dart';
 
-class CategoryRow extends StatelessWidget {
+class CategoryRow extends ConsumerWidget {
   const CategoryRow({
     super.key,
     required this.title,
@@ -19,8 +22,9 @@ class CategoryRow extends StatelessWidget {
   final void Function(Channel)? onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    final h = (wide ? Tokens.wideH : Tokens.cardH) + 12;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final h =
+        (wide ? Tokens.wideH : Tokens.cardH) + 12 + guideHeight(ref, channels);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

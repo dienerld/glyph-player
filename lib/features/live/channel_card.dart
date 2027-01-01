@@ -5,6 +5,8 @@ import '../../ui/theme.dart';
 import '../shared/cached_thumb.dart';
 import '../shared/card_actions.dart';
 import '../shared/monogram.dart';
+import 'channel_guide.dart';
+import 'channel_schedule.dart';
 
 class ChannelCard extends StatefulWidget {
   const ChannelCard({
@@ -84,6 +86,7 @@ class _ChannelCardState extends State<ChannelCard> {
                         id: c.id,
                         show: _active,
                         onRemove: widget.onRemove,
+                        extra: _active ? ScheduleButton(channel: c) : null,
                       ),
                     ],
                   ),
@@ -99,6 +102,7 @@ class _ChannelCardState extends State<ChannelCard> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                CardProgramme(channel: c),
               ],
             ),
           ),

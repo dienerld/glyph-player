@@ -60,7 +60,8 @@ class _FavoriteStarState extends ConsumerState<FavoriteStar> {
   }
 }
 
-/// Top-right overlay of a card: optional remove button plus the favorite star.
+/// Top-right overlay of a card: optional remove button, the card's own
+/// [extra] button and the favorite star.
 class CardActions extends StatelessWidget {
   const CardActions({
     super.key,
@@ -68,10 +69,12 @@ class CardActions extends StatelessWidget {
     required this.id,
     required this.show,
     this.onRemove,
+    this.extra,
   });
   final String type, id;
   final bool show;
   final VoidCallback? onRemove;
+  final Widget? extra;
 
   @override
   Widget build(BuildContext context) => Positioned(
@@ -81,6 +84,7 @@ class CardActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (onRemove != null) RemoveFromListButton(onPressed: onRemove!),
+        ?extra,
         FavoriteStar(type: type, id: id, show: show),
       ],
     ),

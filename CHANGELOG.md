@@ -2,6 +2,7 @@
 
 ## Próxima versão
 
+- **Guia de programação no Ao vivo:** os canais mostram o programa que está no ar, com o andamento, e o player mostra também o que vem a seguir, com os 4 próximos ao passar o mouse. O botão **Programação**, no card e na lista lateral do player, abre a lista completa do canal. O guia vem do mesmo servidor da sua lista, quando ele oferece, e se atualiza sozinho. **Depois de instalar esta versão, atualize a lista uma vez** em Configurações para ligar os canais ao guia.
 - **Áudio e legendas em filmes e séries:** um botão novo na barra do player, também em tela cheia, lista os idiomas de áudio e as legendas que vêm no arquivo. O app lembra a escolha e a aplica aos próximos filmes e episódios. Legendas em imagem, comuns em cópias de Blu-ray e DVD, também aparecem.
 
 ## 0.7.2 - 2026-12-31

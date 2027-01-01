@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +25,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   _Tab _tab = _Tab.live;
   bool _whatsNewChecked = false;
+  Timer? _guideCheck;
 
   @override
   void initState() {
@@ -30,7 +33,19 @@ class _AppShellState extends ConsumerState<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final version = ref.read(appVersionProvider).value;
       if (version != null) _maybeShowWhatsNew(version);
+      unawaited(ref.read(guideUpdaterProvider.notifier).refreshIfStale());
     });
+    // The app may stay open for days.
+    _guideCheck = Timer.periodic(
+      const Duration(hours: 1),
+      (_) => ref.read(guideUpdaterProvider.notifier).refreshIfStale(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _guideCheck?.cancel();
+    super.dispose();
   }
 
   Future<void> _maybeShowWhatsNew(String rawVersion) async {

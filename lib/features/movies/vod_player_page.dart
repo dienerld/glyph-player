@@ -11,8 +11,10 @@ import '../../data/history_sync.dart';
 import '../../data/movie_title.dart';
 import '../../data/resume.dart';
 import '../../player/loading_controls.dart';
+import '../../player/media_tracks.dart';
 import '../../player/mpv_player.dart';
 import '../../player/player_connection.dart';
+import '../../player/tracks_button.dart';
 import '../../state/providers.dart';
 import '../../ui/theme.dart';
 import '../series/auto_advance_overlay.dart';
@@ -45,6 +47,11 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
   final Player _player = createPlayer();
   late final VideoController _video = VideoController(_player);
   late final PlayerConnection _connection = PlayerConnection.of(_player);
+  late final MediaTracks _tracks = MediaTracks.of(
+    _player,
+    setting: _db.setting,
+    saveSetting: _db.setSetting,
+  );
   late final VideoControlsBuilder _videoControls = loadingVideoControls(
     _connection,
     shortcuts: _shortcuts(),
@@ -98,6 +105,8 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
       _db.touchProgress(item.type, item.id, DateTime.now());
     }
     final local = ref.read(mediaDownloadsProvider).localPath(item);
+    await _tracks.prepare();
+    if (!mounted || item.id != _item.id) return;
     await _connection.open(
       local == null ? item.url : Uri.file(local).toString(),
     );
@@ -200,6 +209,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
     _save();
     _db.endHistoryPlayback(_item.type, _item.id);
     unawaited(_historySync.sync());
+    _tracks.dispose();
     _connection.dispose();
     _player.dispose();
     super.dispose();
@@ -336,6 +346,7 @@ class _VodPlayerPageState extends ConsumerState<VodPlayerPage> {
         const MaterialDesktopVolumeButton(),
         const MaterialDesktopPositionIndicator(),
         const Spacer(),
+        TracksButton(tracks: _tracks),
         const MaterialDesktopFullscreenButton(),
       ],
     );

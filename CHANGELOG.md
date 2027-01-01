@@ -1,5 +1,9 @@
 # Changelog
 
+## Próxima versão
+
+- **Áudio e legendas em filmes e séries:** um botão novo na barra do player, também em tela cheia, lista os idiomas de áudio e as legendas que vêm no arquivo. O app lembra a escolha e a aplica aos próximos filmes e episódios. Legendas em imagem, comuns em cópias de Blu-ray e DVD, também aparecem.
+
 ## 0.7.2 - 2026-12-31
 
 - **Próximo episódio também em tela cheia:** o aviso "A seguir", no último minuto, e a contagem para o próximo episódio agora aparecem em tela cheia.
